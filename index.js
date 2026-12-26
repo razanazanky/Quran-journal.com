@@ -1,22 +1,6 @@
-// Push-notification backend for the Quran Journal PWA.
-//
-// What this does:
-//   - Stores each visitor's push subscription + reminder preferences in Workers KV.
-//   - Every few minutes (see wrangler.toml's cron trigger), checks every stored
-//     subscriber across THREE independent tracks:
-//       1) the "every N hours" dhikr reminder
-//       2) Islamic Reminders & Challenges (daily/weekly)
-//       3) Prayer-time (Adhan) notifications — NEW
-//   - Cleans up subscriptions the push service reports as gone (404/410).
-//
-// This file uses only the standard Web Crypto API via @pushforge/builder, which is
-// specifically built to run on Cloudflare Workers (unlike the popular `web-push`
-// npm package, which depends on Node-only crypto APIs Workers don't provide).
-
 import { buildPushHTTPRequest } from "@pushforge/builder";
 
-// ---- A varied pool of reminder messages, so people don't get the exact same
-// ---- notification every time. One is picked at random on every send. ----
+// Dhikr reminders
 const REMINDER_MESSAGES = [
   { title: "🤍 Time for your dhikr", body: "A few quiet moments of remembrance can reset your whole day." },
   { title: "📖 Have you read some Qur'an today?", body: "Even a single page counts. Pick up right where you left off." },
@@ -34,17 +18,14 @@ function pickRandomMessage() {
   return REMINDER_MESSAGES[Math.floor(Math.random() * REMINDER_MESSAGES.length)];
 }
 
-// ---- Islamic Reminders & Challenges — a completely separate notification
-// ---- track from the 3-hour dhikr reminders above, with its own schedule. ----
+// Daily and weekly challenges
 const DAILY_CHALLENGE_MESSAGES = [
-  // Adhkar / general reminders
   { title: "🤍 Have you made your morning adhkar today?", body: "A few quiet moments before the day gets loud." },
   { title: "🤍 Before you continue your day, remember Allah", body: "One pause, one dhikr, one breath." },
   { title: "🤍 Take a moment to say Alhamdulillah", body: "Name one thing you're grateful for right now." },
   { title: "🕌 Have you prayed your salah on time today?", body: "A gentle check-in, nothing more." },
   { title: "📵 Put your phone down for a moment", body: "Reconnect with Allah before you scroll any further." },
   { title: "🚶 Make dhikr while you walk, drive, or wait", body: "Turn today's in-between moments into worship." },
-  // Quran challenges
   { title: "📖 Take 5 minutes to read Qur'an", body: "Even a few ayat can change the shape of your day." },
   { title: "📖 Read one ayah and reflect on its meaning", body: "Slow down. Let one verse really land." },
   { title: "📖 Read a surah you haven't opened in a while", body: "Rediscover something familiar, from a new place in life." },
@@ -52,23 +33,19 @@ const DAILY_CHALLENGE_MESSAGES = [
   { title: "📖 Memorize one short ayah today", body: "Small and steady — one verse at a time." },
   { title: "📖 Review an ayah you've already memorized", body: "Keep what you've built. Recite it once more today." },
   { title: "📖 Read Qur'an before you open social media today", body: "Let the first scroll of your day be the Book." },
-  // Dua challenges
   { title: "🤲 Pause for a moment and make istighfar", body: "Astaghfirullah — a small return, repeated often." },
   { title: "🤲 Make dua for your parents today", body: "A quiet request on their behalf, whenever you remember." },
   { title: "🤲 Make dua for someone who is struggling", body: "You may never know how much it helps them." },
   { title: "🤲 Make dua for someone without telling them", body: "A secret gift between you and Allah." },
   { title: "🤲 Write down 3 things you want to ask Allah for", body: "Naming them can make dua feel more real." },
   { title: "🤲 Make a dua of gratitude", body: "Before asking for more, thank Him for what's already here." },
-  // Salawat
   { title: "🤍 Send salawat upon the Prophet ﷺ", body: "Allahumma salli ala Muhammad." },
-  // Good deeds
   { title: "🌱 Do one good deed secretly today", body: "Let it be just between you and Allah." },
   { title: "🌱 Give someone a genuine compliment", body: "A small kindness can carry someone's whole day." },
   { title: "🌱 Give a small sadaqah today", body: "It doesn't have to be much to count." },
   { title: "🌱 Check on someone you love", body: "A short message can mean more than you think." },
   { title: "🌱 Forgive someone today", body: "Even quietly, even just within your own heart." },
   { title: "🌱 Help your parents with something today", body: "A small act of service, offered with love." },
-  // Reflection prompts (tapping opens the app to reflect)
   { title: "🧠 What is one blessing Allah gave you today?", body: "Open your journal and write it down." },
   { title: "🧠 What are you struggling to be patient with?", body: "A moment of honest reflection, just for you." },
   { title: "🧠 What is something you need to leave in Allah's hands?", body: "Write it down, then let it go." },
@@ -90,8 +67,6 @@ function pickRandomDailyChallenge() {
   return DAILY_CHALLENGE_MESSAGES[Math.floor(Math.random() * DAILY_CHALLENGE_MESSAGES.length)];
 }
 
-// ISO week number, so the weekly theme is the same for everyone in the same
-// calendar week, and advances predictably from week to week.
 function isoWeekNumber(date) {
   const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
   const dayNum = d.getUTCDay() || 7;
@@ -105,12 +80,7 @@ function currentWeeklyChallenge() {
   return WEEKLY_CHALLENGES[week % WEEKLY_CHALLENGES.length];
 }
 
-// ---- Prayer-time (Adhan) notifications — NEW ----
-//
-// Times come from the same free Al Adhan API the client already uses for the
-// in-app Prayer Times page, so the notification always matches what's shown
-// on screen. We only ever notify for the five prayers people actually pray —
-// Sunrise/Sunset/Imsak/Midnight are informational only, not adhan times.
+// Prayer notifications
 const ADHAN_PRAYER_NAMES = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
 
 const ADHAN_MESSAGES = {
@@ -125,8 +95,6 @@ function pad2(n) {
   return String(n).padStart(2, "0");
 }
 
-// "05:12", "05:12 (+03)", etc. -> minutes since local midnight. Returns null
-// if the string can't be parsed (defensive — the API is generally reliable).
 function timeStringToMinutes(timeStr) {
   if (typeof timeStr !== "string") return null;
   const match = timeStr.match(/^(\d{1,2}):(\d{2})/);
@@ -137,9 +105,6 @@ function timeStringToMinutes(timeStr) {
   return h * 60 + m;
 }
 
-// Subscriber's current local date (YYYY-MM-DD) and minutes-since-midnight, in
-// their own timezone — needed because Aladhan's timings are for a specific
-// local calendar date at that location, not UTC.
 function localDateAndMinutes(timezone) {
   try {
     const parts = new Intl.DateTimeFormat("en-US", {
@@ -163,11 +128,6 @@ function localDateAndMinutes(timezone) {
   }
 }
 
-// Prayer times are identical for every subscriber at (roughly) the same spot
-// on the same day using the same method — cache per lat/lng/method/date in KV
-// so ten people in the same city don't trigger ten separate API calls on every
-// cron tick. Coordinates are rounded to ~1km precision for cache-key purposes
-// only (the precision loss doesn't meaningfully change prayer times).
 async function getPrayerTimings(env, lat, lng, method, timezone, dateInfo) {
   const cacheKey = `pt:${lat.toFixed(2)}:${lng.toFixed(2)}:${method}:${dateInfo.dateKey}`;
   const cached = await env.SUBSCRIPTIONS.get(cacheKey);
@@ -181,15 +141,10 @@ async function getPrayerTimings(env, lat, lng, method, timezone, dateInfo) {
   const data = await res.json();
   if (data.code !== 200 || !data.data || !data.data.timings) throw new Error("Unexpected Aladhan response");
   const timings = data.data.timings;
-  // Cache for 2 days — comfortably covers the rest of today plus buffer for
-  // clock-skew near midnight, and self-expires so KV doesn't grow forever.
   await env.SUBSCRIPTIONS.put(cacheKey, JSON.stringify(timings), { expirationTtl: 60 * 60 * 48 });
   return timings;
 }
 
-// CORS: allow your GitHub Pages site to call this Worker from the browser.
-// Change "*" to your exact site origin (e.g. "https://yourname.github.io") once
-// you know it, for tighter security — "*" works fine to get started.
 const ALLOWED_ORIGIN = "*";
 
 function corsHeaders() {
@@ -207,9 +162,6 @@ function json(data, status = 200) {
   });
 }
 
-// Subscriptions are keyed by a short hash of their endpoint URL, so the same
-// device/browser subscription always maps to the same KV key (re-subscribing
-// updates the existing record instead of creating duplicates).
 async function keyForSubscription(subscription) {
   const enc = new TextEncoder().encode(subscription.endpoint);
   const digest = await crypto.subtle.digest("SHA-256", enc);
@@ -234,35 +186,22 @@ function clampFloat(value, min, max, fallback) {
 function sanitizePrefs(prefs) {
   prefs = prefs || {};
   const challengeMode = ["off", "daily", "weekly", "both"].includes(prefs.challengeMode) ? prefs.challengeMode : "off";
-  // Prayer notifications need a real lat/lng to mean anything — treat missing
-  // or out-of-range coordinates as "not configured" rather than guessing.
   const hasPrayerLocation = Number.isFinite(Number(prefs.prayerLat)) && Number.isFinite(Number(prefs.prayerLng)) &&
     Math.abs(Number(prefs.prayerLat)) <= 90 && Math.abs(Number(prefs.prayerLng)) <= 180;
   return {
     enabled: !!prefs.enabled,
-    // Hour-of-day, 0-23, in the subscriber's own timezone.
     activeStartHour: clampInt(prefs.activeStartHour, 0, 23, 7),
     activeEndHour: clampInt(prefs.activeEndHour, 0, 23, 21),
-    // Minimum 1 hour between reminders, to prevent accidental/abusive spam and
-    // keep this comfortably inside Cloudflare's free tier.
     intervalHours: clampInt(prefs.intervalHours, 1, 12, 3),
-    // IANA timezone name, e.g. "Europe/London". Falls back to UTC if missing/invalid.
     timezone: typeof prefs.timezone === "string" && prefs.timezone ? prefs.timezone : "UTC",
 
-    // ---- Islamic Reminders & Challenges — a fully separate track ----
-    // "off" | "daily" | "weekly" | "both"
     challengeMode,
-    // Hour-of-day this fires at (a single specific hour, not a repeating interval).
     challengeHour: clampInt(prefs.challengeHour, 0, 23, 9),
-    // Day of week the *weekly* challenge is sent, 0=Sunday .. 6=Saturday.
-    challengeWeekday: clampInt(prefs.challengeWeekday, 0, 6, 1), // default Monday
+    challengeWeekday: clampInt(prefs.challengeWeekday, 0, 6, 1),
 
-    // ---- Prayer-time (Adhan) notifications — NEW, also a fully separate track ----
     prayerEnabled: !!prefs.prayerEnabled && hasPrayerLocation,
     prayerLat: hasPrayerLocation ? clampFloat(prefs.prayerLat, -90, 90, null) : null,
     prayerLng: hasPrayerLocation ? clampFloat(prefs.prayerLng, -180, 180, null) : null,
-    // Same calculation-method ids as the in-app Prayer Times page (Muslim World
-    // League, ISNA, Umm Al-Qura, Egyptian, Diyanet).
     prayerMethod: clampInt(prefs.prayerMethod, 0, 20, 3),
   };
 }
@@ -280,13 +219,9 @@ async function handleSubscribe(request, env) {
   const record = {
     subscription: body.subscription,
     prefs,
-    // Preserve every "last sent" timestamp across preference updates so changing
-    // your schedule doesn't immediately trigger a new push on any track.
     lastSentAt: existing ? existing.lastSentAt : null,
     lastDailyChallengeAt: existing ? existing.lastDailyChallengeAt : null,
     lastWeeklyChallengeAt: existing ? existing.lastWeeklyChallengeAt : null,
-    // { Fajr: "2026-09-04", Dhuhr: "2026-09-04", ... } — which prayers have
-    // already been notified today, so we never double-send one.
     lastPrayerSentDate: existing ? existing.lastPrayerSentDate || {} : {},
     updatedAt: Date.now(),
   };
@@ -352,17 +287,15 @@ function currentLocalHour(timezone) {
     if (hour === 24) hour = 0; // some locales format midnight as "24"
     return hour;
   } catch (err) {
-    // Invalid/unsupported timezone string — fall back to UTC rather than failing.
     return new Date().getUTCHours();
   }
 }
 
 function isWithinActiveHours(hour, startHour, endHour) {
-  if (startHour === endHour) return true; // 24/7 if start === end
+  if (startHour === endHour) return true;
   if (startHour < endHour) {
     return hour >= startHour && hour < endHour;
   }
-  // Window wraps past midnight, e.g. 22 -> 2
   return hour >= startHour || hour < endHour;
 }
 
@@ -370,24 +303,16 @@ async function trySend(env, key, record, message, targetUrl) {
   try {
     const res = await sendPushTo(env, record.subscription, message, targetUrl);
     if (res.status === 404 || res.status === 410) {
-      // The push service confirms this subscription no longer exists
-      // (uninstalled, permission revoked, etc.) — clean it up.
       await env.SUBSCRIPTIONS.delete(key);
       return "removed";
     }
     return res.ok ? "sent" : "failed";
   } catch (err) {
-    // Network/encryption error for this one subscriber — skip it this round,
-    // try again on the next scheduled tick rather than failing the whole batch.
     console.warn("Failed to send push for", key, err);
     return "failed";
   }
 }
 
-// How many minutes past the exact Adhan time we'll still fire a "just missed
-// it" notification for — needs to comfortably cover the gap between cron
-// ticks (see wrangler.toml) so no prayer gets silently skipped, without being
-// so wide that a notification could show up absurdly late.
 const PRAYER_CATCHUP_WINDOW_MINUTES = 20;
 
 async function checkPrayerNotifications(env, key, record) {
@@ -411,7 +336,7 @@ async function checkPrayerNotifications(env, key, record) {
   for (const prayerName of ADHAN_PRAYER_NAMES) {
     const prayerMinutes = timeStringToMinutes(timings[prayerName]);
     if (prayerMinutes === null) continue;
-    if (lastSent[prayerName] === dateInfo.dateKey) continue; // already notified today
+    if (lastSent[prayerName] === dateInfo.dateKey) continue;
     const minutesSincePrayer = dateInfo.minutes - prayerMinutes;
     if (minutesSincePrayer < 0 || minutesSincePrayer > PRAYER_CATCHUP_WINDOW_MINUTES) continue;
 
@@ -430,6 +355,7 @@ async function checkPrayerNotifications(env, key, record) {
   return { dirty, removed: false, sent: sentCount };
 }
 
+// Runs on the cron schedule
 async function runScheduledCheck(env) {
   const now = Date.now();
   const nowDate = new Date();
@@ -446,8 +372,6 @@ async function runScheduledCheck(env) {
 
     for (const { name: key } of page.keys) {
       processed++;
-      // Cached prayer-timing lookups use the same KV namespace with a "pt:"
-      // prefix — skip them here, they aren't subscriber records.
       if (key.startsWith("pt:")) continue;
       const raw = await env.SUBSCRIPTIONS.get(key);
       if (!raw) continue;
@@ -464,7 +388,6 @@ async function runScheduledCheck(env) {
       let dirty = false;
       let removedThisRecord = false;
 
-      // ---- Track 1: the general "every N hours" dhikr reminder ----
       if (prefs.enabled && isWithinActiveHours(hour, prefs.activeStartHour, prefs.activeEndHour)) {
         const intervalMs = prefs.intervalHours * 60 * 60 * 1000;
         if (!record.lastSentAt || now - record.lastSentAt >= intervalMs) {
@@ -474,7 +397,6 @@ async function runScheduledCheck(env) {
         }
       }
 
-      // ---- Track 2: Islamic Reminders & Challenges (fully separate schedule) ----
       if (!removedThisRecord && prefs.challengeMode && prefs.challengeMode !== "off" && hour === prefs.challengeHour) {
         const dayKey = nowDate.toISOString().split("T")[0]; // e.g. "2026-08-31", in UTC — good enough to dedupe "once per day"
         const alreadySentToday = record.lastDailyChallengeAt && new Date(record.lastDailyChallengeAt).toISOString().split("T")[0] === dayKey;
@@ -505,7 +427,6 @@ async function runScheduledCheck(env) {
         }
       }
 
-      // ---- Track 3: Prayer-time (Adhan) notifications ----
       if (!removedThisRecord) {
         const prayerResult = await checkPrayerNotifications(env, key, record);
         if (prayerResult.removed) { removed++; removedThisRecord = true; }
@@ -557,12 +478,6 @@ async function handleTestPrayer(request, env) {
   }
 }
 
-// ---- Accounts (name + password), so journal data can follow someone across
-// ---- devices instead of being stuck in one browser's local storage. ----
-//
-// Passwords are never stored in plain text — only a salted PBKDF2 hash, using
-// the Web Crypto API that's built into Cloudflare Workers.
-
 function bytesToBase64(bytes) {
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
@@ -579,8 +494,6 @@ function generateToken() {
   crypto.getRandomValues(bytes);
   return bytesToBase64(bytes).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_", "=": "" }[c]));
 }
-// Turns a username into a stable lookup key: trimmed, lowercased, so
-// "Razan" and "razan " are treated as the same account.
 function normalizeUsername(name) {
   return String(name || "").trim().toLowerCase();
 }
@@ -597,14 +510,13 @@ async function hashPassword(password, saltBytes) {
 async function verifyPassword(password, saltB64, hashB64) {
   const saltBytes = base64ToBytes(saltB64);
   const computed = await hashPassword(password, saltBytes);
-  // Constant-time-ish comparison — good enough here since this isn't a
-  // high-value target, but avoids the most obvious short-circuit timing leak.
   if (computed.length !== hashB64.length) return false;
   let diff = 0;
   for (let i = 0; i < computed.length; i++) diff |= computed.charCodeAt(i) ^ hashB64.charCodeAt(i);
   return diff === 0;
 }
 
+// Accounts
 async function handleSignup(request, env) {
   const body = await request.json().catch(() => null);
   const displayName = body && typeof body.name === "string" ? body.name.trim() : "";
@@ -660,9 +572,6 @@ async function handleLogout(request, env) {
   return json({ ok: true });
 }
 
-// Every write/read below looks up the account by session token rather than
-// trusting a name sent from the client, so one logged-in person can't
-// overwrite another person's data just by guessing their name.
 async function userKeyForToken(env, token) {
   if (!token) return null;
   return await env.USERS.get("token:" + token);
@@ -693,9 +602,7 @@ async function handleSyncLoad(request, env) {
   return json({ ok: true, name: record.displayName, journalData: record.journalData });
 }
 
-// A simple, private view of who has signed up — protected by a secret key
-// only you know (set with `wrangler secret put ADMIN_KEY`), not exposed to
-// regular users. Never returns password hashes or journal contents.
+// Admin only: no passwords or journal data
 async function handleAdminUsers(request, env) {
   const url = new URL(request.url);
   const key = url.searchParams.get("key") || "";
@@ -753,7 +660,6 @@ export default {
       return handleTestPrayer(request, env);
     }
 
-    // ---- Accounts, so journal data can follow someone across devices ----
     if (url.pathname === "/signup" && request.method === "POST") {
       return handleSignup(request, env);
     }
