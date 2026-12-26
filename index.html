@@ -4,14 +4,11 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
-<!-- ===== PWA: manifest ===== -->
 <link rel="manifest" href="manifest.json" />
 
-<!-- ===== PWA: theme / display ===== -->
 <meta name="theme-color" content="#D8B4A0" />
 <meta name="color-scheme" content="light" />
 
-<!-- ===== iOS / Safari "Add to Home Screen" support ===== -->
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="Quran Journal" />
@@ -20,10 +17,8 @@
 <link rel="apple-touch-icon" sizes="167x167" href="icons/icon-167.png" />
 <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
 
-<!-- ===== Android / generic PWA support ===== -->
 <meta name="mobile-web-app-capable" content="yes" />
 
-<!-- ===== Favicons ===== -->
 <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png" />
 <link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png" />
 <script>
@@ -39,7 +34,7 @@
 
 </script>
 <script>
-  // Alias so the rest of the app can use the familiar React / ReactDOM names.
+
   window.React = window.preactCompat;
   window.ReactDOM = window.preactCompat;
 </script>
@@ -49,10 +44,7 @@
   #root { min-height: 100vh; }
   #error-box { display: none; font-family: monospace; white-space: pre-wrap; background: #fee; color: #900; padding: 1rem; border: 2px solid #c00; margin: 1rem; border-radius: 8px; }
 </style>
-<!-- ===== PWA: service worker registration ===== -->
-<!-- Relative path ("service-worker.js", no leading slash) so this works whether the
-     site is hosted at the domain root or under a GitHub Pages subpath like
-     https://username.github.io/repo-name/ -->
+
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
@@ -83,8 +75,7 @@
 <script>
 "use strict";
 const { useState, useEffect, useRef } = React;
-// ---- Local persistence (this file is meant to be saved and reopened, so we
-// use localStorage — it lives in the reader's own browser, tied to this file). ----
+
 const STORAGE_KEY = "quranJournal.v1";
 function loadJournalState() {
     try {
@@ -108,8 +99,7 @@ function saveJournalState(state) {
         return false;
     }
 }
-// Opens a link reliably, including from an iPhone/Android Home Screen app,
-// where plain target="_blank" links can silently do nothing.
+
 function openExternal(e) {
     var url = e && e.currentTarget && e.currentTarget.href;
     if (!url)
@@ -127,15 +117,12 @@ function openExternal(e) {
 function getDateKey(d) {
     return d.toISOString().split("T")[0];
 }
-// ===== Reminder push notifications =====
-//
-// Reminder backend deployed 2026-09-01.
+
 const PUSH_SERVER_URL = "https://quran-journal-push.razanquranjournal.workers.dev";
 function isPushBackendConfigured() {
     return typeof PUSH_SERVER_URL === "string" && PUSH_SERVER_URL.indexOf("YOUR-WORKER-NAME") === -1;
 }
-// Web Push requires the VAPID public key as a Uint8Array, but servers hand it out
-// as a URL-safe base64 string — this is the standard conversion between the two.
+
 function urlBase64ToUint8Array(base64String) {
     const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
     const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -145,9 +132,7 @@ function urlBase64ToUint8Array(base64String) {
         outputArray[i] = rawData.charCodeAt(i);
     return outputArray;
 }
-// On iPhone/iPad, Safari only exposes the Push API to a copy of the site that's
-// been added to the Home Screen — a normal browser tab can't use it at all, by
-// Apple's own design (not something this app can work around).
+
 function isIOS() {
     return /iphone|ipad|ipod/i.test(window.navigator.userAgent || "");
 }
@@ -187,8 +172,7 @@ async function sendPrefsToServer(subscription, reminderPrefsObj, challengePrefsO
                 challengeMode: challengePrefsObj.mode,
                 challengeHour: challengePrefsObj.hour,
                 challengeWeekday: challengePrefsObj.weekday,
-                // Prayer-time (Adhan) push notifications — a separate on/off track
-                // from the two above, using whatever location is set on the Qibla page.
+
                 prayerEnabled: !!prayerPushPrefsObj.enabled,
                 prayerLat: typeof prayerPushPrefsObj.lat === "number" ? prayerPushPrefsObj.lat : null,
                 prayerLng: typeof prayerPushPrefsObj.lng === "number" ? prayerPushPrefsObj.lng : null,
@@ -264,11 +248,7 @@ async function sendTestPrayer(prayerName) {
         throw new Error(data.detail || data.error || "The test notification could not be sent.");
     }
 }
-// ===== Accounts (name + password) =====
-//
-// Lets someone's journal data follow them across devices instead of being
-// stuck in one browser's local storage. The session token is saved locally
-// so they stay logged in between visits, same as any normal website.
+
 const AUTH_STORAGE_KEY = "quranJournal.auth.v1";
 function loadAuthSession() {
     try {
@@ -286,7 +266,7 @@ function saveAuthSession(session) {
         else
             window.localStorage.removeItem(AUTH_STORAGE_KEY);
     }
-    catch (err) { /* ignore */ }
+    catch (err) {  }
 }
 async function signupAccount(name, password) {
     const res = await fetch(PUSH_SERVER_URL + "/signup", {
@@ -297,7 +277,7 @@ async function signupAccount(name, password) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.error)
         throw new Error(data.error || "Could not create the account.");
-    return data; // { ok, token, name }
+    return data;
 }
 async function loginAccount(name, password) {
     const res = await fetch(PUSH_SERVER_URL + "/login", {
@@ -308,7 +288,7 @@ async function loginAccount(name, password) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.error)
         throw new Error(data.error || "Could not log in.");
-    return data; // { ok, token, name, journalData }
+    return data;
 }
 async function logoutAccount(token) {
     try {
@@ -318,7 +298,7 @@ async function logoutAccount(token) {
             body: JSON.stringify({ token }),
         });
     }
-    catch (err) { /* ignore — we still clear the local session either way */ }
+    catch (err) {  }
 }
 async function syncSaveToServer(token, journalData) {
     const res = await fetch(PUSH_SERVER_URL + "/sync-save", {
@@ -336,7 +316,7 @@ async function syncLoadFromServer(token) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.error)
         throw new Error(data.error || "Could not load your data from the server.");
-    return data; // { ok, name, journalData }
+    return data;
 }
 async function fetchAdminUsers(adminKey) {
     const res = await fetch(PUSH_SERVER_URL + "/admin/users?key=" + encodeURIComponent(adminKey));
@@ -345,12 +325,7 @@ async function fetchAdminUsers(adminKey) {
         throw new Error(data.error || "Could not load the user list.");
     return data.users || [];
 }
-// ===== Prayer Times & Qibla =====
-//
-// Prayer times come from the Al Adhan API (api.aladhan.com — free, no key,
-// same pattern as the live Quran text). Qibla direction is computed entirely
-// client-side with plain geometry, so it works offline once your location is
-// known — no API call needed for that part.
+
 const KAABA_LAT = 21.4225;
 const KAABA_LNG = 39.8262;
 const PRAYER_CALC_METHODS = [
@@ -360,8 +335,7 @@ const PRAYER_CALC_METHODS = [
     { id: 5, label: "Egyptian General Authority" },
     { id: 13, label: "Diyanet, Turkey" },
 ];
-// Standard great-circle initial bearing formula, giving the compass bearing
-// (0-360°, clockwise from true North) from a point to the Kaaba.
+
 function computeQiblaBearing(lat, lng) {
     const toRad = (d) => (d * Math.PI) / 180;
     const toDeg = (r) => (r * 180) / Math.PI;
@@ -375,8 +349,7 @@ function computeQiblaBearing(lat, lng) {
     const theta = Math.atan2(y, x);
     return (toDeg(theta) + 360) % 360;
 }
-// Short two-tone confirmation chime, synthesized so no audio file is needed.
-// Plays once when the compass rotates into alignment with the Qibla.
+
 function playQiblaAlignedChime() {
     try {
         const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -400,7 +373,7 @@ function playQiblaAlignedChime() {
         setTimeout(() => ctx.close(), 700);
     }
     catch (err) {
-        // Non-critical — silently skip if Web Audio isn't available.
+
     }
 }
 function getBrowserLocation() {
@@ -412,8 +385,7 @@ function getBrowserLocation() {
         navigator.geolocation.getCurrentPosition((pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }), (err) => reject(new Error(err && err.message ? err.message : "Could not get your location.")), { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60 * 1000 });
     });
 }
-// Best-effort human-readable place name for the location, purely cosmetic —
-// if this fails or is slow, the app just shows coordinates instead.
+
 async function reverseGeocode(lat, lng) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 6000);
@@ -465,18 +437,18 @@ async function fetchPrayerTimesOnline(lat, lng, method, timezone) {
 const PRAYER_ORDER = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
 const PRAYER_LABELS = { Fajr: "Fajr", Sunrise: "Sunrise", Dhuhr: "Dhuhr", Asr: "Asr", Maghrib: "Maghrib", Isha: "Isha" };
 const PRAYER_ICONS = { Fajr: "🌤️", Sunrise: "🌅", Dhuhr: "☀️", Asr: "⛅", Maghrib: "🌇", Isha: "🌙" };
-// "14:05" -> Date object for today at that local time
+
 function timeStringToDate(hhmm, base) {
     const [h, m] = hhmm.split(":").map((n) => parseInt(n, 10));
     const d = new Date(base);
     d.setHours(h, m, 0, 0);
     return d;
 }
-// Longest run of consecutive checked days ending today or yesterday
+
 function currentStreak(tracker) {
     let streak = 0;
     let cursor = new Date();
-    // if today isn't marked yet, still allow streak to count from yesterday
+
     if (!tracker[getDateKey(cursor)]) {
         cursor.setDate(cursor.getDate() - 1);
     }
@@ -486,11 +458,7 @@ function currentStreak(tracker) {
     }
     return streak;
 }
-// ===== Islamic Reminders & Challenges — client-side mirror =====
-// Kept in sync with push-server/src/index.js's message pools, purely so
-// "Today's Challenge" can show something in the app even without a push
-// notification having arrived (e.g. notifications off, or just opening the
-// app on your own). The pick is date-seeded so it's stable all day.
+
 const DAILY_CHALLENGES_CLIENT = [
     { title: "🤍 Have you made your morning adhkar today?", body: "A few quiet moments before the day gets loud." },
     { title: "📖 Take 5 minutes to read Qur'an", body: "Even a few ayat can change the shape of your day." },
@@ -616,7 +584,7 @@ const SURAHS = [
     { number: 9, arabic: "التوبة", name: "At-Tawbah", meaning: "The Repentance", type: "Madani", ayahs: 129, themes: ["Repentance", "Dealing with hypocrites", "Jihad and sacrifice", "Loyalty to Allah and His Messenger"], summary: "At-Tawbah is unique — it's the only Surah without Bismillah at the beginning. It is a powerful declaration about faith, loyalty, and repentance. It addresses the hypocrites, calls believers to sacrifice, and offers the beautiful promise of Allah's forgiveness.", tafsir: "This Surah was revealed in the final years of the Prophet's life. Its lack of Bismillah is significant — scholars say it begins with a stern warning rather than mercy, because it deals with treachery and hypocrisy. However, it also contains some of the most beautiful promises of forgiveness. Verse 9:104 says Allah accepts repentance and is the Ever-Merciful. The famous verse about the cave (9:40) refers to the Hijra — when the Prophet told Abu Bakr 'Do not grieve, indeed Allah is with us.'", favoriteAyah: { arabic: "إِنَّ اللَّهَ اشْتَرَىٰ مِنَ الْمُؤْمِنِينَ أَنفُسَهُمْ", english: "Indeed, Allah has purchased from the believers their lives and their properties.", explanation: "This is the most beautiful trade in existence. You give Allah your life and wealth — and He gives you Jannah in return. What a merciful Lord." }, dua: "O Allah, accept our repentance and purify our hearts. Do not let hypocrisy creep into our souls. Make us truly sincere in our faith and firm in our loyalty to You. Ameen." },
     { number: 10, arabic: "يونس", name: "Yunus", meaning: "Jonah", type: "Makki", ayahs: 109, themes: ["Prophet Yunus's story", "Signs of Allah in nature", "The mercy of Allah", "True and false belief"], summary: "Surah Yunus tells the story of Prophet Yunus — who left his people without permission and was swallowed by a whale, only to be saved by his sincere repentance inside the darkness.", tafsir: "This Surah focuses on the proof of Allah's existence through His signs in creation — the alternation of day and night, ships sailing on seas, rain giving life to dead earth. The story of Yunus teaches us that even prophets face tests and that turning back to Allah is always possible. Allah accepted Yunus's repentance in the belly of the whale — so He will certainly accept ours too. The Surah also addresses those who only call on Allah in hardship but forget Him in ease.", favoriteAyah: { arabic: "فَلَوْلَا كَانَتْ قَرْيَةٌ آمَنَتْ فَنَفَعَهَا إِيمَانُهَا إِلَّا قَوْمَ يُونُسَ", english: "Was there any city that believed and its faith benefited it? Yes — the people of Yunus.", explanation: "The people of Yunus are the ONLY nation in the Quran whose faith was accepted AFTER they saw the punishment coming. Their story is a sign of Allah's endless mercy." }, dua: "O Allah, like Yunus in the belly of darkness, we call out to You. There is no god but You. Glory be to You. We have indeed been wrongdoers. Save us, forgive us, and bring us back to You. Ameen." },
 ];
-// Detailed entries for Surahs 11-30
+
 const SURAHS_11_30 = [
     { number: 11, arabic: "هود", name: "Hud", meaning: "Hud (Prophet's name)", type: "Makki", ayahs: 123, themes: ["Stories of past prophets", "Patience of the Prophet", "Consequences of rejecting truth", "Steadfastness"], summary: "Surah Hud is a beautiful, sobering walk through the stories of many prophets — Nuh, Hud, Salih, Ibrahim, Lut, Shuaib, and Musa — each rejected by their people, each patient through it. It's a Surah that gently says: staying firm on truth is hard, but Allah sees every bit of your patience.", tafsir: "This Surah is named after Prophet Hud, who was sent to the people of 'Aad. The repeated pattern across all the prophets' stories — warning, mockery, destruction of the disbelievers, salvation of the believers — is meant to comfort the Prophet Muhammad ﷺ and the early Muslims who faced intense rejection in Makkah. The Surah teaches that every nation that mocked its prophet eventually fell, while the small group of believers was protected. It also commands the Prophet (and us) to 'stand firm as commanded' — istiqamah, steadfastness, is repeatedly emphasized as the key to surviving hardship.", favoriteAyah: { arabic: "وَاسْتَقِمْ كَمَا أُمِرْتَ", english: "So stand firm [in the way you were commanded].", explanation: "Such a short verse, yet it carries the weight of the whole Surah. Life will test you — but the instruction is simple: stay firm, keep going, don't waver." }, dua: "O Allah, grant us istiqamah — steadfastness on the truth, even when it's hard, even when we feel alone in it. Like the prophets before us, let our patience be rewarded with Your nearness. Ameen." },
     { number: 12, arabic: "يوسف", name: "Yusuf", meaning: "Joseph", type: "Makki", ayahs: 111, themes: ["Best of all stories", "Patience through betrayal", "Family trials and forgiveness", "Allah's perfect planning"], summary: "Surah Yusuf is called 'the most beautiful of stories' — and it truly is. It follows Prophet Yusuf from being thrown into a well by his own brothers, sold into slavery, falsely imprisoned, to becoming a powerful and forgiving leader who reunites with his family. It's a story about betrayal, patience, temptation, and the incredible way Allah turns pain into purpose.", tafsir: "Revealed as comfort to the Prophet Muhammad ﷺ during a year of immense grief (the Year of Sorrow), this Surah shows that even the most painful betrayals — by family, no less — can be part of a divine plan leading to something greater. Yusuf's response to his brothers after years of suffering was 'No blame upon you today' — a level of forgiveness that feels almost impossible, yet it's the example Allah gives us. The Surah also shows Yusuf's incredible self-control when tempted by Zulaikha, proving that piety means choosing Allah even in private, unseen moments.", favoriteAyah: { arabic: "إِنَّهُ مَن يَتَّقِ وَيَصْبِرْ فَإِنَّ اللَّهَ لَا يُضِيعُ أَجْرَ الْمُحْسِنِينَ", english: "Indeed, whoever fears Allah and is patient — then surely, Allah does not allow the reward of those who do good to be lost.", explanation: "A direct promise: your patience is not invisible to Allah. Whatever you're going through quietly, with sabr — it is being recorded and rewarded." }, dua: "O Allah, like Yusuf, give us the patience to endure betrayal and hardship without losing our faith. Help us forgive those who hurt us, and trust that whatever You plan for us is always better than what we planned for ourselves. Ameen." },
@@ -639,7 +607,7 @@ const SURAHS_11_30 = [
     { number: 29, arabic: "العنكبوت", name: "Al-Ankabut", meaning: "The Spider", type: "Makki", ayahs: 69, themes: ["Trials are a natural part of faith", "The spider's web as a metaphor for false reliance", "Stories of Nuh, Ibrahim, Lut and their patience", "The Quran as proof and guidance"], summary: "Al-Ankabut opens with a profound truth: people will be tested in their faith, and those tests reveal who is sincere. The spider's web is used as a powerful metaphor — anything relied upon besides Allah is as fragile and useless as a spider's home.", tafsir: "The opening verses (29:1-3) ask: 'Do people think they will be left alone because they say \"We believe\" and not be tested?' This sets the tone — faith without trial isn't proven faith. The metaphor of the spider's web (29:41) describes those who take protectors besides Allah as building something with no real strength — a web looks intricate but offers no real shelter. The stories of Nuh (who called his people for 950 years), Ibrahim (who was thrown into fire for his beliefs), and Lut all demonstrate sabr through long, difficult trials, with Allah's help arriving exactly when needed — never too early, never too late.", favoriteAyah: { arabic: "أَحَسِبَ النَّاسُ أَن يُتْرَكُوا أَن يَقُولُوا آمَنَّا وَهُمْ لَا يُفْتَنُونَ", english: "Do the people think that they will be left to say, 'We believe' and they will not be tried?", explanation: "A direct, honest question. If you're going through difficulty as a believer, this verse says: this is normal, this is expected, this is part of the path." }, dua: "O Allah, when trials come, let them strengthen my faith rather than shake it. Remind me that anything I rely on besides You is as fragile as a spider's web, and that Your help comes at exactly the right time. Ameen." },
     { number: 30, arabic: "الروم", name: "Ar-Rum", meaning: "The Romans", type: "Makki", ayahs: 60, themes: ["Prophecy about the Romans' victory", "Signs of Allah in the heavens, earth, and within ourselves", "Rise and fall of nations as a pattern", "Hope after despair"], summary: "Ar-Rum opens with a remarkable prophecy — that the defeated Romans would rise again and win, which happened exactly as foretold. The Surah then turns to signs of Allah everywhere: in the skies, in marriage, in the diversity of languages and colors, and in our own selves.", tafsir: "This Surah was revealed when the Persians had just defeated the Romans, and the Quran predicted the Romans would be victorious again within a set number of years — a prophecy that came true, amazing even the skeptics. Beyond this historical sign, the Surah points to everyday signs of Allah's power: the way sleep and rest restore us, the way spouses find tranquility in each other (mentioned in the famous verse 30:21), and the cycles of rain bringing life to dead land. The Surah's message is one of hope — just as the Romans rose after defeat, just as dead land comes back to life with rain, Allah can bring renewal after any period of despair.", favoriteAyah: { arabic: "وَمِنْ آيَاتِهِ أَنْ خَلَقَ لَكُم مِّنْ أَنفُسِكُمْ أَزْوَاجًا لِّتَسْكُنُوا إِلَيْهَا وَجَعَلَ بَيْنَكُم مَّحَبَّةً وَرَحْمَةً", english: "And of His signs is that He created for you spouses that you may find tranquility in them, and He placed between you love and mercy.", explanation: "One of the most beloved verses about marriage in the Quran — describing it not just as a relationship, but as a sign of Allah's mercy, built on love and tranquility." }, dua: "O Allah, just as You bring dead land back to life with rain, and just as the Romans rose again after defeat, bring renewal and hope into my life after every period of hardship. Let me see Your signs in the world around me and within my own heart. Ameen." },
 ];
-// Generate remaining surahs with essential data
+
 const REMAINING_SURAHS_DATA = [
     { number: 31, arabic: "لقمان", name: "Luqman", meaning: "Luqman", type: "Makki", ayahs: 34, themes: ["Wisdom of Luqman", "Advice to children", "Gratitude to Allah and parents"] },
     { number: 32, arabic: "السجدة", name: "As-Sajdah", meaning: "The Prostration", type: "Makki", ayahs: 30, themes: ["Creation of the universe", "Resurrection", "Believers who prostrate at night"] },
@@ -726,7 +694,7 @@ const REMAINING_SURAHS_DATA = [
     { number: 113, arabic: "الفلق", name: "Al-Falaq", meaning: "The Daybreak", type: "Makki", ayahs: 5, themes: ["Seeking refuge in Allah", "Protection from evil", "Evil of darkness and envy"] },
     { number: 114, arabic: "الناس", name: "An-Nas", meaning: "The Mankind", type: "Makki", ayahs: 6, themes: ["Seeking refuge in Allah", "Whispering of Shaytan", "Allah as Lord, King, and God of mankind"] },
 ];
-// Curated favorite ayahs + duas for select well-known surahs 31-114
+
 const EXTRA_AYAHS = {
     31: { favoriteAyah: { arabic: "وَإِن جَاهَدَاكَ عَلَىٰ أَن تُشْرِكَ بِي مَا لَيْسَ لَكَ بِهِ عِلْمٌ فَلَا تُطِعْهُمَا", english: "But if they strive to make you associate with Me that of which you have no knowledge, do not obey them.", explanation: "Even within Luqman's beautiful advice to honor parents, this verse draws a clear line: obedience to parents never overrides obedience to Allah. Love and respect them, but truth comes first." }, dua: "O Allah, grant me the wisdom of Luqman — to raise my heart and the hearts of those I love with gentleness, gratitude, and unwavering devotion to You above all else. Ameen." },
     32: { favoriteAyah: { arabic: "تَتَجَافَىٰ جُنُوبُهُمْ عَنِ الْمَضَاجِعِ يَدْعُونَ رَبَّهُمْ خَوْفًا وَطَمَعًا", english: "They arise from [their] beds, supplicating their Lord in fear and hope.", explanation: "A description of those who wake in the night to pray — torn between fear of falling short and hope in Allah's mercy. A beautiful image of sincere devotion when no one is watching." }, dua: "O Allah, grant me the discipline to rise in the night and call upon You, in fear of Your punishment and hope for Your mercy. Let my private worship be as sincere as my public deeds. Ameen." },
@@ -760,7 +728,7 @@ const EXTRA_AYAHS = {
     103: { favoriteAyah: { arabic: "إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ وَتَوَاصَوْا بِالْحَقِّ وَتَوَاصَوْا بِالصَّبْرِ", english: "Except for those who believe and do righteous deeds and advise each other to truth and advise each other to patience.", explanation: "In just three verses, this Surah outlines the only path out of loss: faith, good deeds, mutual reminders of truth, and mutual encouragement toward patience. A complete formula for a meaningful life." }, dua: "O Allah, let me be among those who believe, do good, and remind others — and are reminded — toward truth and patience. Don't let me waste the time You've given me. Ameen." },
     112: { favoriteAyah: { arabic: "قُلْ هُوَ اللَّهُ أَحَدٌ", english: "Say, He is Allah, the One.", explanation: "Equal in reward to a third of the Quran when recited, this Surah is the purest declaration of Allah's oneness — no partners, no equals, no beginning, no end." }, dua: "O Allah, You are One, without partner or equal. Let this truth settle so deeply in my heart that it shapes everything I believe, say, and do. Ameen." },
 };
-// Merge all surahs with detailed entries + curated extras + smart fallbacks
+
 const ALL_SURAHS = [
     ...SURAHS,
     ...SURAHS_11_30,
@@ -780,7 +748,7 @@ const ISLAMIC_QUOTES = [
     { arabic: "وَهُوَ مَعَكُمْ أَيْنَ مَا كُنتُمْ", english: "And He is with you wherever you are.", source: "Surah Al-Hadid, 57:4" },
     { arabic: "إِنَّ اللَّهَ مَعَ الصَّابِرِينَ", english: "Indeed, Allah is with those who are patient.", source: "Surah Al-Baqarah, 2:153" },
 ];
-// ---- Daily Dhikr (remembrance) ----
+
 const DHIKR_CATEGORIES = ["Morning", "Evening", "Night", "Anytime"];
 const DHIKR_LIST = [
     { id: "subhanallah", category: "Anytime", arabic: "سُبْحَانَ اللَّهِ", transliteration: "SubhanAllah", meaning: "Glory be to Allah", target: 33 },
@@ -811,13 +779,7 @@ const DHIKR_LIST = [
     { id: "night-quls", category: "Night", arabic: "قُلْ هُوَ اللَّهُ أَحَدٌ ۝ قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ۝ قُلْ أَعُوذُ بِرَبِّ النَّاسِ", transliteration: "The three Quls, blown into the hands and wiped over the body", meaning: "Recite Al-Ikhlas, Al-Falaq, and An-Nas, blow gently into your cupped hands, then wipe them over as much of your body as you can reach. Repeat three times before sleeping.", target: 3 },
     { id: "night-tasbih", category: "Night", arabic: "سُبْحَانَ اللَّهِ (٣٣) الْحَمْدُ لِلَّهِ (٣٣) اللَّهُ أَكْبَرُ (٣٤)", transliteration: "Tasbih Fatimah: SubhanAllah x33, Alhamdulillah x33, Allahu Akbar x34", meaning: "The Prophet ﷺ taught this to Fatimah (may Allah be pleased with her) as a source of strength before sleep — better than a servant to help with housework.", target: 1 },
 ];
-// ---- Pinned Quran flip-book ----
-// A small curated set of short surahs to page through like a physical mushaf.
-// The book now pages through all 114 surahs. A handful of the shortest, most-read
-// ones are embedded above (FULL_SURAH_TEXT) so they open instantly and offline;
-// everything else is fetched live and accurately from the Al Quran Cloud API
-// (api.alquran.cloud — free, no key, Uthmani script + Sahih International translation)
-// the first time you open that page, then cached in this browser for next time.
+
 const BOOK_SURAH_NUMBERS = Array.from({ length: 114 }, (_, i) => i + 1);
 const BOOK_PAGES = [{ isCover: true }, ...BOOK_SURAH_NUMBERS.map(n => ({ surahNumber: n }))];
 async function fetchFullSurahOnline(number) {
@@ -850,8 +812,7 @@ async function fetchFullSurahOnline(number) {
         english: (englishEdition.ayahs[i] && englishEdition.ayahs[i].text) || ""
     }));
 }
-// Complete ayah-by-ayah Arabic text + translation for every surah in the pinned book,
-// so each book page shows the whole surah, not just a single highlighted ayah.
+
 const FULL_SURAH_TEXT = {
     1: [
         { arabic: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", english: "In the name of Allah, the Most Gracious, the Most Merciful." },
@@ -959,7 +920,7 @@ const FULL_SURAH_TEXT = {
         { arabic: "مِنَ الْجِنَّةِ وَالنَّاسِ", english: "From among the jinn and mankind." },
     ],
 };
-// Theme dictionary — explanations + related prophet stories + cross-referenced surahs
+
 const THEME_INFO = {
     "default": {
         icon: "✦",
@@ -1045,63 +1006,62 @@ function QuranJournal() {
     const [notes, setNotes] = useState({});
     const [quoteIdx, setQuoteIdx] = useState(0);
     const [themeModal, setThemeModal] = useState(null);
-    const [lastRead, setLastRead] = useState(null); // surah number
-    const [dhikrCounts, setDhikrCounts] = useState({}); // { "YYYY-MM-DD:dhikrId": count }
+    const [lastRead, setLastRead] = useState(null);
+    const [dhikrCounts, setDhikrCounts] = useState({});
     const [dhikrCategory, setDhikrCategory] = useState("Morning");
     const [reminderPrefs, setReminderPrefs] = useState({ enabled: false, activeStartHour: 7, activeEndHour: 21, intervalHours: 3 });
     const [prayerPushEnabled, setPrayerPushEnabled] = useState(false);
-    const [adhanPlayedToday, setAdhanPlayedToday] = useState({}); // { "YYYY-MM-DD:Fajr": true, ... }
-    const [authSession, setAuthSession] = useState(() => loadAuthSession()); // { name, token } or null — read synchronously so the popup below never flashes for someone already logged in
-    const [authPopupDismissed, setAuthPopupDismissed] = useState(false); // resets every time the app is opened, by design
-    const [authMode, setAuthMode] = useState("login"); // "login" | "signup"
+    const [adhanPlayedToday, setAdhanPlayedToday] = useState({});
+    const [authSession, setAuthSession] = useState(() => loadAuthSession());
+    const [authPopupDismissed, setAuthPopupDismissed] = useState(false);
+    const [authMode, setAuthMode] = useState("login");
     const [authName, setAuthName] = useState("");
     const [authPassword, setAuthPassword] = useState("");
-    const [authStatus, setAuthStatus] = useState("idle"); // idle | working | error
+    const [authStatus, setAuthStatus] = useState("idle");
     const [authError, setAuthError] = useState("");
-    const [syncStatus, setSyncStatus] = useState("idle"); // idle | syncing | synced | error
+    const [syncStatus, setSyncStatus] = useState("idle");
     const [adminKeyInput, setAdminKeyInput] = useState("");
     const [adminUsers, setAdminUsers] = useState(null);
-    const [adminStatus, setAdminStatus] = useState("idle"); // idle | loading | error
+    const [adminStatus, setAdminStatus] = useState("idle");
     const [adminError, setAdminError] = useState("");
     const syncSaveTimer = useRef(null);
     const [adhanPlayError, setAdhanPlayError] = useState("");
     const adhanUnlockedRef = useRef(false);
-    const [prayerPushStatus, setPrayerPushStatus] = useState("idle"); // idle | working | error
+    const [prayerPushStatus, setPrayerPushStatus] = useState("idle");
     const [prayerPushError, setPrayerPushError] = useState("");
     const [testPrayerStatus, setTestPrayerStatus] = useState("idle");
-    const [reminderStatus, setReminderStatus] = useState("idle"); // idle | working | error
+    const [reminderStatus, setReminderStatus] = useState("idle");
     const [reminderError, setReminderError] = useState("");
-    const [testPushStatus, setTestPushStatus] = useState("idle"); // idle | sending | sent | error
-    const [challengePrefs, setChallengePrefs] = useState({ mode: "off", hour: 9, weekday: 1 }); // mode: off|daily|weekly|both
-    const [challengeStatus, setChallengeStatus] = useState("idle"); // idle | working | error
+    const [testPushStatus, setTestPushStatus] = useState("idle");
+    const [challengePrefs, setChallengePrefs] = useState({ mode: "off", hour: 9, weekday: 1 });
+    const [challengeStatus, setChallengeStatus] = useState("idle");
     const [challengeError, setChallengeError] = useState("");
     const [testChallengeStatus, setTestChallengeStatus] = useState("idle");
-    const [challengeLog, setChallengeLog] = useState({}); // { "YYYY-MM-DD": true } — for the local streak
-    const [prayerSubView, setPrayerSubView] = useState("times"); // "times" | "qibla"
-    const [prayerLocation, setPrayerLocation] = useState(null); // { lat, lng, label }
+    const [challengeLog, setChallengeLog] = useState({});
+    const [prayerSubView, setPrayerSubView] = useState("times");
+    const [prayerLocation, setPrayerLocation] = useState(null);
     const [prayerMethod, setPrayerMethod] = useState(3);
-    const [prayerData, setPrayerData] = useState(null); // Aladhan's { timings, date, meta }
-    const [prayerFetchedFor, setPrayerFetchedFor] = useState(null); // "YYYY-MM-DD:lat:lng:method"
-    const [prayerStatus, setPrayerStatus] = useState("idle"); // idle | locating | loading | error
+    const [prayerData, setPrayerData] = useState(null);
+    const [prayerFetchedFor, setPrayerFetchedFor] = useState(null);
+    const [prayerStatus, setPrayerStatus] = useState("idle");
     const [prayerError, setPrayerError] = useState("");
     const [now, setNow] = useState(new Date());
-    const [compassHeading, setCompassHeading] = useState(null); // device heading in degrees, or null if unavailable
-    const [compassStatus, setCompassStatus] = useState("idle"); // idle | requesting | active | unsupported | denied
-    const [compassAbsolute, setCompassAbsolute] = useState(false); // true once we've had a real Earth-referenced reading
+    const [compassHeading, setCompassHeading] = useState(null);
+    const [compassStatus, setCompassStatus] = useState("idle");
+    const [compassAbsolute, setCompassAbsolute] = useState(false);
     const compassAbsoluteRef = useRef(false);
     const qiblaAlignedRef = useRef(false);
     const [bookOpen, setBookOpen] = useState(false);
     const [bookPageIdx, setBookPageIdx] = useState(0);
     const [bookFlipping, setBookFlipping] = useState(false);
     const bookTouchStartX = useRef(null);
-    const [fullTextCache, setFullTextCache] = useState({}); // { [surahNumber]: [{arabic, english}, ...] }
-    const [fullTextStatus, setFullTextStatus] = useState({}); // { [surahNumber]: "loading" | "error" | "done" }
-    const [fullTextErrorDetail, setFullTextErrorDetail] = useState({}); // { [surahNumber]: string }
+    const [fullTextCache, setFullTextCache] = useState({});
+    const [fullTextStatus, setFullTextStatus] = useState({});
+    const [fullTextErrorDetail, setFullTextErrorDetail] = useState({});
     const [hasLoaded, setHasLoaded] = useState(false);
-    const [saveStatus, setSaveStatus] = useState("idle"); // idle | saving | saved
+    const [saveStatus, setSaveStatus] = useState("idle");
     const saveTimer = useRef(null);
-    // Applies a saved-journal-shaped object to all the relevant state setters —
-    // shared by the local-storage load below and by server sync after login.
+
     const applyJournalData = (saved) => {
         if (!saved)
             return;
@@ -1130,16 +1090,12 @@ function QuranJournal() {
         if (saved.adhanPlayedToday)
             setAdhanPlayedToday(saved.adhanPlayedToday);
     };
-    // Load everything saved from a previous visit, once, on first render.
+
     useEffect(() => {
         applyJournalData(loadJournalState());
         setHasLoaded(true);
     }, []);
-    // If we were already logged in on a previous visit, fetch the latest copy
-    // of this account's journal data from the server — in case it was last
-    // updated on a different device — and use that instead of what's local.
-    // (authSession itself is already set synchronously above, from local
-    // storage, so the popup below never flashes for a logged-in visitor.)
+
     useEffect(() => {
         if (!authSession || !authSession.token)
             return;
@@ -1155,7 +1111,7 @@ function QuranJournal() {
             setSyncStatus("error");
         });
     }, []);
-    // If opened from a challenge or prayer-time notification tap, jump straight there.
+
     useEffect(() => {
         try {
             const params = new URLSearchParams(window.location.search);
@@ -1166,16 +1122,16 @@ function QuranJournal() {
                 setPrayerSubView("times");
             }
         }
-        catch (err) { /* ignore */ }
+        catch (err) {  }
     }, []);
-    // Keep "now" fresh for the next-prayer countdown, only while the prayers page is open.
+
     useEffect(() => {
         if (page !== "prayers")
             return;
         const id = setInterval(() => setNow(new Date()), 1000);
         return () => clearInterval(id);
     }, [page]);
-    // Autosave (debounced) whenever journal data changes, after the initial load.
+
     useEffect(() => {
         if (!hasLoaded)
             return;
@@ -1187,8 +1143,7 @@ function QuranJournal() {
             saveJournalState(currentJournalData);
             setSaveStatus("saved");
         }, 500);
-        // Also push to the server (separately debounced, a bit longer) if logged in,
-        // so this device's changes become visible on any other device too.
+
         if (authSession && authSession.token) {
             setSyncStatus("syncing");
             if (syncSaveTimer.current)
@@ -1201,7 +1156,7 @@ function QuranJournal() {
         }
         return () => { clearTimeout(saveTimer.current); clearTimeout(syncSaveTimer.current); };
     }, [goals, tracker, favorites, notes, lastRead, dhikrCounts, fullTextCache, reminderPrefs, challengePrefs, challengeLog, prayerLocation, prayerMethod, prayerData, prayerFetchedFor, prayerPushEnabled, adhanPlayedToday, hasLoaded, authSession]);
-    // ---- Account actions ----
+
     const doSignup = async () => {
         setAuthStatus("working");
         setAuthError("");
@@ -1212,8 +1167,7 @@ function QuranJournal() {
             setAuthSession(session);
             setAuthPassword("");
             setAuthStatus("idle");
-            // Brand-new account — push whatever's currently on this device up as
-            // its first save, so signing up doesn't start them off empty-handed.
+
             setSyncStatus("syncing");
             syncSaveToServer(session.token, { goals, tracker, favorites, notes, lastRead, dhikrCounts, fullTextCache, reminderPrefs, challengePrefs, challengeLog, prayerLocation, prayerMethod, prayerData, prayerFetchedFor, prayerPushEnabled, adhanPlayedToday })
                 .then(() => setSyncStatus("synced"))
@@ -1264,9 +1218,7 @@ function QuranJournal() {
             setAdminStatus("error");
         }
     };
-    // The Log In / Sign Up form itself, shared between the Account page and the
-    // popup that gently nudges signed-out visitors — same state, same behavior,
-    // just rendered in two different places.
+
     const renderAuthForm = () => (React.createElement(React.Fragment, null,
         React.createElement("div", { style: { display: "flex", gap: "0.5rem", marginBottom: "1.2rem", justifyContent: "center" } }, [["login", "Log In"], ["signup", "Sign Up"]].map(([m, label]) => (React.createElement("button", { key: m, onClick: () => { setAuthMode(m); setAuthError(""); }, style: { background: authMode === m ? COLORS.dustyPink : "transparent", color: authMode === m ? "#fff" : COLORS.taupe, border: `1px solid ${COLORS.dustyPink}`, borderRadius: 16, padding: "0.4rem 1.1rem", fontSize: "0.8rem", cursor: "pointer", fontFamily: "'Poppins', sans-serif" } }, label)))),
         React.createElement("div", { style: { marginBottom: "0.8rem" } },
@@ -1313,11 +1265,10 @@ function QuranJournal() {
         try {
             window.localStorage.removeItem(STORAGE_KEY);
         }
-        catch (err) { /* ignore */ }
+        catch (err) {  }
     };
     const streak = currentStreak(tracker);
-    // Only visible to whoever opens the app with ?admin=1 in the URL — regular
-    // users never see that this section exists at all.
+
     const isAdminView = (() => {
         try {
             return new URLSearchParams(window.location.search).get("admin") === "1";
@@ -1327,8 +1278,7 @@ function QuranJournal() {
         }
     })();
     const todayKey = getDateKey(new Date());
-    // Prayer-time (Adhan) push notifications reuse whatever location/method is
-    // already set on the Qibla page — no separate location picker needed.
+
     const buildPrayerPushPrefs = (enabledOverride) => ({
         enabled: enabledOverride !== undefined ? enabledOverride : prayerPushEnabled,
         lat: prayerLocation ? prayerLocation.lat : null,
@@ -1375,7 +1325,7 @@ function QuranJournal() {
         const nextPrefs = { ...reminderPrefs, enabled: false };
         try {
             if (!anyPushTrackOn(nextPrefs)) {
-                // Nothing else is using this subscription — fully unsubscribe.
+
                 await unsubscribeFromPush();
             }
             else {
@@ -1396,7 +1346,7 @@ function QuranJournal() {
         setReminderPrefs(nextPrefs);
         if (!nextPrefs.enabled)
             return;
-        // Already enabled — push the updated schedule to the server right away.
+
         try {
             const reg = await navigator.serviceWorker.ready;
             const subscription = await reg.pushManager.getSubscription();
@@ -1420,8 +1370,7 @@ function QuranJournal() {
             setTimeout(() => setTestPushStatus("idle"), 4000);
         }
     };
-    // ---- Islamic Reminders & Challenges — a separate on/off + schedule from
-    // ---- the dhikr reminders above, sharing the same push subscription. ----
+
     const setChallengeMode = async (mode) => {
         setChallengeStatus("working");
         setChallengeError("");
@@ -1482,8 +1431,7 @@ function QuranJournal() {
             console.warn("Could not update challenge schedule on the server:", err);
         }
     };
-    // ---- Prayer-time (Adhan) push notifications — separate on/off from the
-    // ---- two tracks above, but shares the same push subscription. ----
+
     const enablePrayerPush = async () => {
         setPrayerPushStatus("working");
         setPrayerPushError("");
@@ -1536,8 +1484,7 @@ function QuranJournal() {
         setPrayerPushEnabled(false);
         setPrayerPushStatus("idle");
     };
-    // Re-sync the server whenever the location/method used for these
-    // notifications changes, so an already-enabled subscription stays current.
+
     useEffect(() => {
         if (!hasLoaded || !prayerPushEnabled || !prayerLocation)
             return;
@@ -1552,7 +1499,7 @@ function QuranJournal() {
                 console.warn("Could not update prayer notification location on the server:", err);
             }
         })();
-        // eslint-disable-next-line
+
     }, [prayerLocation && prayerLocation.lat, prayerLocation && prayerLocation.lng, prayerMethod]);
     const testPrayerPush = async () => {
         setTestPrayerStatus("sending");
@@ -1585,7 +1532,7 @@ function QuranJournal() {
     };
     const challengeStreak = currentStreak(challengeLog);
     const challengeDoneToday = !!challengeLog[getDateKey(new Date())];
-    // ---- Prayer Times & Qibla ----
+
     const detectLocation = async () => {
         setPrayerStatus("locating");
         setPrayerError("");
@@ -1616,7 +1563,7 @@ function QuranJournal() {
             setPrayerStatus("error");
         }
     };
-    // Whenever we have a location and today's data isn't already cached for it, fetch it.
+
     useEffect(() => {
         if (!hasLoaded || !prayerLocation)
             return;
@@ -1628,10 +1575,7 @@ function QuranJournal() {
         loadPrayerTimes(prayerLocation, prayerMethod);
     }, [hasLoaded, prayerLocation, prayerMethod]);
     const qiblaBearing = prayerLocation ? computeQiblaBearing(prayerLocation.lat, prayerLocation.lng) : null;
-    // How far the device is rotated from its "natural" portrait position — needed
-    // because alpha is reported relative to the screen, not the device body, so
-    // rotating to landscape (or certain phones defaulting to landscape) throws the
-    // heading off by 90°/180° unless we correct for it.
+
     const getScreenAngle = () => {
         if (screen.orientation && typeof screen.orientation.angle === "number")
             return screen.orientation.angle;
@@ -1650,8 +1594,7 @@ function QuranJournal() {
                 }
             }
             const handler = (e) => {
-                // iOS Safari gives a direct, reliable compass heading (0 = North),
-                // already corrected for screen orientation internally.
+
                 if (typeof e.webkitCompassHeading === "number") {
                     setCompassHeading(e.webkitCompassHeading);
                     compassAbsoluteRef.current = true;
@@ -1660,14 +1603,7 @@ function QuranJournal() {
                 }
                 if (typeof e.alpha !== "number")
                     return;
-                // This was the bug: plain "deviceorientation" events are only a true
-                // compass bearing when the browser reports them as "absolute" (locked
-                // to Earth's magnetic field). Most Android browsers fire relative
-                // events too — alpha=0 there just means "wherever the phone was
-                // pointed when the page loaded", not North — so treating every alpha
-                // as a heading pointed the Qibla arrow in a plausible-looking but
-                // wrong direction. We now only trust it once it's confirmed absolute,
-                // and also correct for screen rotation (landscape vs portrait).
+
                 const isAbsolute = e.absolute === true || e.type === "deviceorientationabsolute";
                 if (isAbsolute || !compassAbsoluteRef.current) {
                     const heading = (360 - e.alpha + getScreenAngle() + 360) % 360;
@@ -1678,8 +1614,7 @@ function QuranJournal() {
                     }
                 }
             };
-            // Prefer the absolute event where it exists (Chrome/Android); it's the
-            // only one guaranteed to be true-North rather than an arbitrary start point.
+
             if ("ondeviceorientationabsolute" in window) {
                 window.addEventListener("deviceorientationabsolute", handler);
             }
@@ -1690,15 +1625,12 @@ function QuranJournal() {
             setCompassStatus("unsupported");
         }
     };
-    // How far off the Kaaba icon currently is from pointing straight up, in
-    // degrees, signed so the UI could show "5° left" etc. if ever needed.
+
     const qiblaAlignmentDiff = (compassStatus === "active" && compassHeading !== null && qiblaBearing !== null)
         ? (((qiblaBearing - compassHeading + 540) % 360) - 180)
         : null;
     const isFacingQibla = qiblaAlignmentDiff !== null && Math.abs(qiblaAlignmentDiff) <= 5;
-    // Buzz + chime once when the user rotates INTO alignment (not continuously
-    // while they hold it there, and not at all until we've confirmed the heading
-    // is a real compass reading rather than a relative guess).
+
     useEffect(() => {
         if (!isFacingQibla || !compassAbsolute) {
             qiblaAlignedRef.current = false;
@@ -1711,7 +1643,7 @@ function QuranJournal() {
             playQiblaAlignedChime();
         }
     }, [isFacingQibla, compassAbsolute]);
-    // Figure out which prayer is "next" and how long until it starts, from the fetched timings.
+
     const nextPrayerInfo = (() => {
         if (!prayerData || !prayerData.timings)
             return null;
@@ -1722,7 +1654,7 @@ function QuranJournal() {
             .filter((c) => !isNaN(c.time.getTime()));
         let next = candidates.find((c) => c.time.getTime() > now.getTime());
         if (!next && candidates.length) {
-            // Past Isha — next prayer is tomorrow's Fajr.
+
             next = { ...candidates[0], time: new Date(candidates[0].time.getTime() + 24 * 60 * 60 * 1000) };
         }
         if (!next)
@@ -1733,10 +1665,7 @@ function QuranJournal() {
         const s = Math.floor((diffMs % 60000) / 1000);
         return { name: next.name, time: next.time, countdown: `${pad2(h)}:${pad2(m)}:${pad2(s)}` };
     })();
-    // Unlock audio playback the first time the person taps anywhere in the app —
-    // browsers block audio.play() calls that aren't triggered by a fresh user
-    // gesture, so a single silent "unlock" play lets later automatic plays
-    // (triggered by the clock, not a tap) go through for the rest of this visit.
+
     useEffect(() => {
         const unlock = () => {
             if (adhanUnlockedRef.current)
@@ -1745,7 +1674,7 @@ function QuranJournal() {
                 const a = new Audio();
                 a.play().catch(() => { });
             }
-            catch (err) { /* ignore */ }
+            catch (err) {  }
             adhanUnlockedRef.current = true;
         };
         window.addEventListener("pointerdown", unlock, { once: true });
@@ -1762,11 +1691,7 @@ function QuranJournal() {
             setAdhanPlayError(err && err.message ? err.message : String(err));
         }
     }
-    // While the app is open (any page) and today's prayer times are loaded, check
-    // every 15s whether a prayer's time has just begun, and if so, play the real
-    // Adhan audio file — foreground-only, since browsers don't allow custom sounds
-    // on background push notifications no matter what (see the Reminders page note).
-    // Add your own audio file at audio/adhan.mp3 next to index.html to enable this.
+
     useEffect(() => {
         if (!prayerData || !prayerData.timings)
             return;
@@ -1802,7 +1727,7 @@ function QuranJournal() {
     const openBook = (surahNumber) => { setBookPageIdx(surahNumber || 0); setBookOpen(true); };
     const turnBookPage = (delta) => {
         setBookPageIdx(idx => Math.max(0, Math.min(BOOK_PAGES.length - 1, idx + delta)));
-        setBookFlipping(f => !f); // toggles the key parity so the CSS flip animation replays
+        setBookFlipping(f => !f);
     };
     const loadSurahText = (num) => {
         setFullTextStatus(prev => ({ ...prev, [num]: "loading" }));
@@ -1817,8 +1742,7 @@ function QuranJournal() {
             setFullTextStatus(prev => ({ ...prev, [num]: "error" }));
         });
     };
-    // Whenever the book is open on a surah page we don't already have (offline or cached),
-    // fetch its complete, verified text live from the Al Quran Cloud API.
+
     useEffect(() => {
         if (!bookOpen)
             return;
@@ -1832,8 +1756,7 @@ function QuranJournal() {
             return;
         loadSurahText(num);
     }, [bookOpen, bookPageIdx]);
-    // Whenever the surah journal page's "Read Surah" tab is open on a surah we don't
-    // already have (offline or cached), fetch its complete text the same way the book does.
+
     useEffect(() => {
         if (activeTab !== "read" || !selectedSurah)
             return;
@@ -1858,12 +1781,7 @@ function QuranJournal() {
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
     }, [bookOpen, bookPageIdx]);
-    // Lock the background page from scrolling while the book is open, and make
-    // sure it's rendered as a true full-screen takeover (see the portal below) —
-    // without this, on some mobile browsers a "position: fixed" element nested
-    // deep in the page can end up confined to its parent instead of covering
-    // the whole screen, which was letting the nav bar and page behind it show
-    // through instead of the book taking over completely.
+
     useEffect(() => {
         if (!bookOpen)
             return;
