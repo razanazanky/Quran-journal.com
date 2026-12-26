@@ -1992,6 +1992,7 @@ function QuranJournal() {
                                     selectedSurah.ayahs,
                                     " Ayahs")),
                             React.createElement("div", { style: { marginLeft: "auto", fontFamily: "'Amiri', serif", fontSize: "2rem", color: COLORS.gold } }, selectedSurah.arabic)),
+                        React.createElement("audio", { key: selectedSurah.number, id: "surah-audio", onEnded: e => { const full = `https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${selectedSurah.number}.mp3`; if (e.target.src !== full) e.target.src = full; }, controls: true, preload: "none", src: `https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${selectedSurah.number}.mp3`, "aria-label": `Recitation of Surah ${selectedSurah.name}`, style: { width: "100%", marginTop: "1rem" } }),
                         React.createElement("div", { className: "gold-divider" }),
                         React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: "0.4rem" } }, selectedSurah.themes.map(t => (React.createElement("button", { key: t, onClick: () => setThemeModal(t), style: { fontSize: "0.7rem", background: "rgba(255,248,240,0.8)", color: COLORS.deepTaupe, borderRadius: 10, padding: "0.2rem 0.6rem", border: `1px solid ${COLORS.dustyPink}44`, cursor: "pointer", fontFamily: "'Poppins', sans-serif" } },
                             t,
@@ -2006,7 +2007,7 @@ function QuranJournal() {
                             const text = FULL_SURAH_TEXT[num] || fullTextCache[num];
                             const status = fullTextStatus[num];
                             if (text) {
-                                return text.map((ayah, i) => (React.createElement("div", { key: i, style: { margin: "0.9rem 0", paddingBottom: "0.9rem", borderBottom: i < text.length - 1 ? `1px solid ${COLORS.sand}` : "none" } },
+                                return text.map((ayah, i) => (React.createElement("div", { key: i, onClick: () => { const p = document.getElementById("surah-audio"); if (!p) return; p.src = `https://everyayah.com/data/Alafasy_128kbps/${String(selectedSurah.number).padStart(3, "0")}${String(i + 1).padStart(3, "0")}.mp3`; p.play().catch(() => {}); }, title: "Tap to play", style: { cursor: "pointer", margin: "0.9rem 0", paddingBottom: "0.9rem", borderBottom: i < text.length - 1 ? `1px solid ${COLORS.sand}` : "none" } },
                                     React.createElement("div", { style: { fontFamily: "'Amiri', serif", fontSize: "1.35rem", color: COLORS.deepTaupe, lineHeight: 2, textAlign: "right" } },
                                         ayah.arabic,
                                         " ",
